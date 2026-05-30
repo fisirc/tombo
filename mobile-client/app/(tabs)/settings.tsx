@@ -75,7 +75,7 @@ const Form = ({ profile }: { profile: Tables<"profiles"> }) => {
               label="Nombre de usuario"
               value={field.value}
               onChangeText={field.onChange}
-              placeholder="Juan Tapia"
+              placeholder="John Doe"
               editable={!isPending}
             />
           )}

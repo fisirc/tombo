@@ -37,20 +37,6 @@ export default () => {
       queryClient.invalidateQueries({
         queryKey: ["reports"],
       });
-      supabase
-        .channel("reports")
-        .send({
-          type: "broadcast",
-          event: "report_created",
-          payload: { report },
-        })
-        .then((res) => console.log("Broadcasted report_created event:", res))
-        .catch((error) => {
-          console.error("Error broadcasting report_created event:", error);
-        })
-        .finally(() =>
-          console.log("Finished attempting to broadcast report_created event")
-        );
       router.navigate("/");
     },
     onError: (error) => {

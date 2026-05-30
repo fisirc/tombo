@@ -6,9 +6,7 @@ import Mapbox, {
   UserLocation,
   UserTrackingMode,
 } from "@rnmapbox/maps";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { IReportResponse, ReportService } from "@/api/services/report";
-import BottomSheet, {
+import {
   BottomSheetModal,
   BottomSheetScrollView,
 } from "@gorhom/bottom-sheet";
@@ -20,92 +18,14 @@ import Button from "@/components/Button";
 import useSession from "@/hooks/useSession";
 import useGetReports from "@/hooks/useGetReports";
 import { SafeAreaView } from "react-native-safe-area-context";
-import useGetReportComments from "@/hooks/useGetReportComments";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import reportTypes from "@/constants/reportTypes";
 import EmptyMsg from "@/components/EmptyMsg";
-import useCreateReportComment from "@/hooks/useCreateReportComment";
 import { IconClock, IconRoute, IconSearch } from "@tabler/icons-react-native";
 import { FullReport } from "@/services/report.service";
 import PagerView from "react-native-pager-view";
 
 const DISPLACEMENT = [0, 5, 10];
-
-const NewCommentForm = ({
-  report_id,
-  sheetRef,
-}: {
-  report_id: string;
-  sheetRef: React.RefObject<BottomSheetModal | null>;
-}) => {
-  const theme = useTheme();
-  const [message, setMessage] = useState<string>("");
-  const { mutate: createReportComment } = useCreateReportComment(report_id);
-
-  const handleSubmit = () =>
-    createReportComment(message, {
-      onSuccess: () => setMessage(""),
-    });
-
-  return (
-    <View className="flex gap-3">
-      <Text className="text-sm" style={{ color: theme["--color-text-muted"] }}>
-        Nuevo comentario
-      </Text>
-      <TextArea
-        placeholder="El sospechoso escapó por la avenida..."
-        value={message}
-        onChangeText={setMessage}
-        onPress={() => sheetRef.current?.expand()}
-      />
-      <Button
-        style={{ backgroundColor: theme["--color-bg-inverse"] }}
-        label="Publicar"
-        className="mt-1"
-        onPress={handleSubmit}
-        disabled={message.trim().length === 0}
-      />
-    </View>
-  );
-};
-
-const ReportComments = ({ report_id }: { report_id: string }) => {
-  const theme = useTheme();
-
-  const commentsQR = useGetReportComments(report_id);
-  const { data: comments } = commentsQR;
-
-  if (!comments) return <QueryWait qr={commentsQR} />;
-
-  return (
-    <View className="flex gap-3">
-      <Text className="text-sm" style={{ color: theme["--color-text-muted"] }}>
-        Comentarios
-      </Text>
-      {comments.length ? (
-        comments.map((comment) => (
-          <View
-            key={comment.id}
-            className="p-4 rounded-xl gap-2"
-            style={{ backgroundColor: theme["--color-bg-foreground"] }}
-          >
-            <Text style={{ color: theme["--color-text-default"] }}>
-              {comment.message}
-            </Text>
-            <Text
-              className="text-sm"
-              style={{ color: theme["--color-text-muted"] }}
-            >
-              {dayjs(comment.created_at).fromNow()}
-            </Text>
-          </View>
-        ))
-      ) : (
-        <EmptyMsg />
-      )}
-    </View>
-  );
-};
 
 const ReportSheet = ({
   report,
@@ -208,8 +128,6 @@ const ReportSheet = ({
               {report.description}
             </Text>
           </View>
-          <NewCommentForm report_id={report.id} sheetRef={sheetRef} />
-          <ReportComments report_id={report.id} />
         </View>
         {/* </KeyboardAwareScrollView> */}
       </SafeAreaView>

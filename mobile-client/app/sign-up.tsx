@@ -52,7 +52,7 @@ export default function Auth() {
                   label="Nombre"
                   onChangeText={onChange}
                   value={value}
-                  placeholder="Juan Tapia"
+                  placeholder="John Doe"
                 />
               )}
             />
