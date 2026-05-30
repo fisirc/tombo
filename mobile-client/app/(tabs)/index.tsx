@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Image, StyleSheet, Text, useColorScheme, View } from "react-native";
+import { Alert, Image, StyleSheet, Text, useColorScheme, View } from "react-native";
 import Mapbox, {
   Annotation,
   Camera,
@@ -28,6 +28,9 @@ import useCreateReportComment from "@/hooks/useCreateReportComment";
 import { IconClock, IconRoute, IconSearch } from "@tabler/icons-react-native";
 import { FullReport } from "@/services/report.service";
 import PagerView from "react-native-pager-view";
+import useSessionProfile from "@/hooks/useSessionProfile";
+import useStartProcess from "@/hooks/useStartProcess";
+import useEndProcess from "@/hooks/useEndProcess";
 
 const DISPLACEMENT = [0, 5, 10];
 
@@ -107,16 +110,119 @@ const ReportComments = ({ report_id }: { report_id: string }) => {
   );
 };
 
-const ReportSheet = ({
+const AdminActions = ({
   report,
+  setSelectedReport,
   sheetRef,
 }: {
   report: FullReport;
+  setSelectedReport: React.Dispatch<React.SetStateAction<FullReport | null>>;
   sheetRef: React.RefObject<BottomSheetModal | null>;
 }) => {
   const theme = useTheme();
 
+  const startProcessMutation = useStartProcess();
+  const endProcessMutation = useEndProcess();
+
+  if (!report.process_start) {
+    if (report.process_end)
+      throw new Error("Report has process_end but no process_start");
+
+    return (
+      <Button
+        style={{
+          backgroundColor: theme["--color-danger"],
+          opacity: startProcessMutation.isPending ? 0.5 : 1,
+        }}
+        label="Iniciar proceso"
+        variant="danger"
+        className="mt-1"
+        disabled={startProcessMutation.isPending}
+        onPress={() => {
+          Alert.alert(
+            "Iniciar proceso",
+            "¿Estás seguro de que quieres iniciar el proceso para este reporte?",
+            [
+              {
+                text: "Cancelar",
+                style: "cancel",
+              },
+              {
+                text: "Iniciar",
+                style: "destructive",
+                onPress: () => startProcessMutation.mutate(report.id, {
+                  onSuccess: () => {
+                    Alert.alert(
+                      "Proceso iniciado",
+                      "El proceso ha sido iniciado exitosamente."
+                    )
+                  },
+                })
+              }
+            ]
+          );
+        }}
+      />
+    )
+  }
+
+  if (!report.process_end) {
+    return (
+      <Button
+        style={{
+          backgroundColor: theme["--color-danger"],
+          opacity: endProcessMutation.isPending ? 0.5 : 1,
+        }}
+        variant="danger"
+        label="Terminar proceso"
+        className="mt-1"
+        disabled={endProcessMutation.isPending}
+        onPress={() => {
+          Alert.alert(
+            "Iniciar proceso",
+            "¿Estás seguro de que quieres terminar el proceso para este reporte?",
+            [
+              {
+                text: "Cancelar",
+                style: "cancel",
+              },
+              {
+                text: "Terminar",
+                style: "destructive",
+                onPress: () => endProcessMutation.mutate(report.id, {
+                  onSuccess: () => {
+                    setSelectedReport(null);
+                    sheetRef.current?.close()
+                  },
+                })
+              }
+            ]
+          );
+        }}
+      />
+    )
+  }
+
+  return null;
+}
+
+const ReportSheet = ({
+  report,
+  setSelectedReport,
+  sheetRef,
+}: {
+  report: FullReport;
+  setSelectedReport: React.Dispatch<React.SetStateAction<FullReport | null>>;
+  sheetRef: React.RefObject<BottomSheetModal | null>;
+}) => {
+  const theme = useTheme();
+
+  const userProfileQR = useSessionProfile();
+  const { data: userProfile } = userProfileQR;
+  if (!userProfile) return <QueryWait qr={userProfileQR} />;
+
   const reportType = reportTypes.find((r) => r.value === report.report_type);
+  if (!reportType) throw new Error("Invalid report type");
 
   let timeElapsedSinceReport = dayjs(report.created_at).fromNow();
   timeElapsedSinceReport =
@@ -127,7 +233,7 @@ const ReportSheet = ({
     ? dayjs(report.process_start).fromNow()
     : null;
 
-  if (!reportType) throw new Error("Invalid report type");
+  const showAdminActions = userProfile.admin;
 
   return (
     <BottomSheetScrollView>
@@ -208,6 +314,7 @@ const ReportSheet = ({
               {report.description}
             </Text>
           </View>
+          {showAdminActions && <AdminActions report={report} setSelectedReport={setSelectedReport} sheetRef={sheetRef} />}
           <NewCommentForm report_id={report.id} sheetRef={sheetRef} />
           <ReportComments report_id={report.id} />
         </View>
@@ -328,7 +435,7 @@ const Container = ({ reports }: { reports: FullReport[] }) => {
         backgroundStyle={{ backgroundColor: theme["--color-bg-default"] }}
       >
         {selectedReport && (
-          <ReportSheet report={selectedReport} sheetRef={bottomSheetModalRef} />
+          <ReportSheet report={selectedReport} setSelectedReport={setSelectedReport} sheetRef={bottomSheetModalRef} />
         )}
       </BottomSheetModal>
     </View>

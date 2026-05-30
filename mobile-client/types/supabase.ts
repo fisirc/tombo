@@ -131,82 +131,26 @@ export type Database = {
           },
         ]
       }
-      point_types: {
-        Row: {
-          description: string
-          id: string
-          name: string
-        }
-        Insert: {
-          description: string
-          id?: string
-          name: string
-        }
-        Update: {
-          description?: string
-          id?: string
-          name?: string
-        }
-        Relationships: []
-      }
-      points: {
-        Row: {
-          id: string
-          latitude: number
-          longitude: number
-          name: string
-          physical_address: string
-          point_type_id: string
-        }
-        Insert: {
-          id?: string
-          latitude: number
-          longitude: number
-          name: string
-          physical_address: string
-          point_type_id: string
-        }
-        Update: {
-          id?: string
-          latitude?: number
-          longitude?: number
-          name?: string
-          physical_address?: string
-          point_type_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "fk_points_point_type"
-            columns: ["point_type_id"]
-            isOneToOne: false
-            referencedRelation: "point_types"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       profiles: {
         Row: {
+          admin: boolean | null
           alert_radius_km: number | null
           alerts_on: boolean
           id: string
-          process_end: string | null
-          process_start: string | null
           username: string
         }
         Insert: {
+          admin?: boolean | null
           alert_radius_km?: number | null
           alerts_on?: boolean
           id?: string
-          process_end?: string | null
-          process_start?: string | null
           username: string
         }
         Update: {
+          admin?: boolean | null
           alert_radius_km?: number | null
           alerts_on?: boolean
           id?: string
-          process_end?: string | null
-          process_start?: string | null
           username?: string
         }
         Relationships: []

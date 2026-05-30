@@ -50,7 +50,10 @@ export default () => {
     createReport(
       { formData, mediaAssets },
       {
-        onSuccess: () => reset(),
+        onSuccess: () => {
+          reset()
+          setMediaAssets([]);
+        },
       }
     );
 

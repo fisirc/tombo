@@ -90,4 +90,31 @@ export default class ReportService {
     if (error) throw error;
     return data;
   };
+
+  static startProcess = async (reportId: string): Promise<void> => {
+    const reports = await this.getReports();
+    const report = reports.find((r) => r.id === reportId);
+    if (!report) throw new Error("Report not found");
+    if (report.process_start) throw new Error("Process already started");
+    
+    const { error } = await supabase
+      .from("reports")
+      .update({ process_start: new Date().toISOString() })
+      .eq("id", reportId);
+    if (error) throw error;
+  }
+
+  static endProcess = async (reportId: string): Promise<void> => {
+    const reports = await this.getReports();
+    const report = reports.find((r) => r.id === reportId);
+    if (!report) throw new Error("Report not found");
+    if (!report.process_start) throw new Error("Process hasn't started yet");
+    if (report.process_end) throw new Error("Process already ended");
+    
+    const { error } = await supabase
+      .from("reports")
+      .update({ process_end: new Date().toISOString() })
+      .eq("id", reportId);
+    if (error) throw error;
+  }
 }
