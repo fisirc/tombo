@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Image, StyleSheet, Text, useColorScheme, View } from "react-native";
 import Mapbox, {
   Annotation,
@@ -31,6 +31,7 @@ import PagerView from "react-native-pager-view";
 import useSessionProfile from "@/hooks/useSessionProfile";
 import useStartProcess from "@/hooks/useStartProcess";
 import useEndProcess from "@/hooks/useEndProcess";
+import useDeleteReport from "@/hooks/useDeleteReport";
 
 const DISPLACEMENT = [0, 5, 10];
 
@@ -112,57 +113,118 @@ const ReportComments = ({ report_id }: { report_id: string }) => {
 
 const AdminActions = ({
   report,
-  setSelectedReport,
+  setSelectedReportId,
   sheetRef,
 }: {
   report: FullReport;
-  setSelectedReport: React.Dispatch<React.SetStateAction<FullReport | null>>;
+  setSelectedReportId: React.Dispatch<React.SetStateAction<string | null>>;
   sheetRef: React.RefObject<BottomSheetModal | null>;
 }) => {
   const theme = useTheme();
 
   const startProcessMutation = useStartProcess();
+  const deleteReportMutation = useDeleteReport();
   const endProcessMutation = useEndProcess();
+
+  const handleProcessStart = () => {
+    Alert.alert(
+      "Iniciar proceso",
+      "¿Estás seguro de que quieres iniciar el proceso para este reporte?",
+      [
+        {
+          text: "Cancelar",
+          style: "cancel",
+        },
+        {
+          text: "Iniciar",
+          style: "destructive",
+          onPress: () => startProcessMutation.mutate(
+            report.id,
+            {
+              onSuccess: () => Alert.alert(
+                "Proceso iniciado",
+                "El proceso ha sido iniciado exitosamente."
+              ),
+            }
+          )
+        }
+      ]
+    );
+  }
+
+  const handleDeleteReport = () => {
+    Alert.alert(
+      "Iniciar proceso",
+      "¿Estás seguro de que quieres eliminar este reporte?",
+      [
+        {
+          text: "Cancelar",
+          style: "cancel",
+        },
+        {
+          text: "Iniciar",
+          style: "destructive",
+          onPress: () => deleteReportMutation.mutate(report.id, {
+            onSuccess: () => {
+              setSelectedReportId(null);
+              sheetRef.current?.close()
+            },
+          })
+        }
+      ]
+    );
+  }
+
+  const handleProcessEnd = () => {
+    Alert.alert(
+      "Iniciar proceso",
+      "¿Estás seguro de que quieres terminar el proceso para este reporte?",
+      [
+        {
+          text: "Cancelar",
+          style: "cancel",
+        },
+        {
+          text: "Terminar",
+          style: "destructive",
+          onPress: () => endProcessMutation.mutate(report.id, {
+            onSuccess: () => {
+              setSelectedReportId(null);
+              sheetRef.current?.close()
+            },
+          })
+        }
+      ]
+    );
+  }
 
   if (!report.process_start) {
     if (report.process_end)
       throw new Error("Report has process_end but no process_start");
 
     return (
-      <Button
-        style={{
-          backgroundColor: theme["--color-danger"],
-          opacity: startProcessMutation.isPending ? 0.5 : 1,
-        }}
-        label="Iniciar proceso"
-        variant="danger"
-        className="mt-1"
-        disabled={startProcessMutation.isPending}
-        onPress={() => {
-          Alert.alert(
-            "Iniciar proceso",
-            "¿Estás seguro de que quieres iniciar el proceso para este reporte?",
-            [
-              {
-                text: "Cancelar",
-                style: "cancel",
-              },
-              {
-                text: "Iniciar",
-                style: "destructive",
-                onPress: () => startProcessMutation.mutate(report.id, {
-                  onSuccess: () => {
-                    Alert.alert(
-                      "Proceso iniciado",
-                      "El proceso ha sido iniciado exitosamente."
-                    )
-                  },
-                })
-              }
-            ]
-          );
-        }}
-      />
+      <View className="flex flex-col gap-3">
+        <Button
+          style={{
+            backgroundColor: theme["--color-bg-inverse"],
+            opacity: startProcessMutation.isPending ? 0.5 : 1,
+          }}
+          label="Iniciar proceso"
+          variant="primary"
+          disabled={startProcessMutation.isPending}
+          onPress={handleProcessStart}
+        />
+        <Button
+          style={{
+            backgroundColor: theme["--color-danger"],
+            opacity: deleteReportMutation.isPending ? 0.5 : 1,
+          }}
+          label="Eliminar reporte"
+          variant="danger"
+          disabled={deleteReportMutation.isPending}
+          onPress={handleDeleteReport}
+        />
+      </View>
     )
   }
 
@@ -175,30 +237,8 @@ const AdminActions = ({
         }}
         variant="danger"
         label="Terminar proceso"
-        className="mt-1"
         disabled={endProcessMutation.isPending}
-        onPress={() => {
-          Alert.alert(
-            "Iniciar proceso",
-            "¿Estás seguro de que quieres terminar el proceso para este reporte?",
-            [
-              {
-                text: "Cancelar",
-                style: "cancel",
-              },
-              {
-                text: "Terminar",
-                style: "destructive",
-                onPress: () => endProcessMutation.mutate(report.id, {
-                  onSuccess: () => {
-                    setSelectedReport(null);
-                    sheetRef.current?.close()
-                  },
-                })
-              }
-            ]
-          );
-        }}
+        onPress={handleProcessEnd}
       />
     )
   }
@@ -208,11 +248,11 @@ const AdminActions = ({
 
 const ReportSheet = ({
   report,
-  setSelectedReport,
+  setSelectedReportId,
   sheetRef,
 }: {
   report: FullReport;
-  setSelectedReport: React.Dispatch<React.SetStateAction<FullReport | null>>;
+  setSelectedReportId: React.Dispatch<React.SetStateAction<string | null>>;
   sheetRef: React.RefObject<BottomSheetModal | null>;
 }) => {
   const theme = useTheme();
@@ -230,7 +270,13 @@ const ReportSheet = ({
     timeElapsedSinceReport.slice(1);
 
   const timeElapsedSinceProcessStart = report.process_start
-    ? dayjs(report.process_start).fromNow()
+    ? (() => {
+        const days = Math.max(
+          0,
+          dayjs().diff(dayjs(report.process_start), "day")
+        );
+        return days === 1 ? `1 día` : `${days} días`;
+      })()
     : null;
 
   const showAdminActions = userProfile.admin;
@@ -314,7 +360,13 @@ const ReportSheet = ({
               {report.description}
             </Text>
           </View>
-          {showAdminActions && <AdminActions report={report} setSelectedReport={setSelectedReport} sheetRef={sheetRef} />}
+          {
+            showAdminActions && <AdminActions
+              report={report}
+              setSelectedReportId={setSelectedReportId}
+              sheetRef={sheetRef}
+            />
+          }
           <NewCommentForm report_id={report.id} sheetRef={sheetRef} />
           <ReportComments report_id={report.id} />
         </View>
@@ -330,21 +382,25 @@ const Container = ({ reports }: { reports: FullReport[] }) => {
 
   const map = useRef<Mapbox.MapView | null>(null);
 
-  const [selectedReport, setSelectedReport] = useState<FullReport | null>(null);
+  const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
+  const selectedReport = useMemo(
+    () => reports.find((r) => r.id === selectedReportId) || null,
+    [reports, selectedReportId]
+  )
 
   const bottomSheetModalRef = useRef<BottomSheetModal>(null);
   const handleSheetChanges = useCallback((index: number) => {
     if (index === -1) {
-      setSelectedReport(null);
+      setSelectedReportId(null);
     }
   }, []);
 
-  const handlePointPress = (report: FullReport) => {
-    setSelectedReport(report);
+  const handlePointPress = (reportId: string) => {
+    setSelectedReportId(reportId);
     bottomSheetModalRef.current?.present();
   };
 
-  console.log("selectedReport", selectedReport);
+  console.log("selectedReportId", selectedReportId);
 
   return (
     <View style={{ flex: 1 }}>
@@ -372,14 +428,14 @@ const Container = ({ reports }: { reports: FullReport[] }) => {
           const mainColor = report.process_start
             ? theme["--color-warning"]
             : theme["--color-danger"];
-          const isSelected = selectedReport?.id === report.id;
+          const isSelected = selectedReportId === report.id;
           return (
             <Mapbox.PointAnnotation
               coordinate={[report.longitude, report.latitude]}
               id={`icon-${report.id}`}
               key={`icon-${report.id}-${isSelected}`}
-              onSelected={() => handlePointPress(report)}
-              onDeselected={() => handlePointPress(report)}
+              onSelected={() => handlePointPress(report.id)}
+              onDeselected={() => handlePointPress(report.id)}
             >
               <reportType.Icon
                 color={isSelected ? mainColor : "white"}
@@ -398,14 +454,14 @@ const Container = ({ reports }: { reports: FullReport[] }) => {
             ? theme["--color-warning"]
             : theme["--color-danger"];
           console.log(mainColor, report.report_type, report.address);
-          const isSelected = selectedReport?.id === report.id;
+          const isSelected = selectedReportId === report.id;
           return (
             <Mapbox.PointAnnotation
               coordinate={[report.longitude, report.latitude]}
               id={`bg-${report.id}`}
               key={`bg-${report.id}-${isSelected}`}
-              onSelected={() => handlePointPress(report)}
-              onDeselected={() => handlePointPress(report)}
+              onSelected={() => handlePointPress(report.id)}
+              onDeselected={() => handlePointPress(report.id)}
             >
               <View
                 style={{
@@ -435,7 +491,11 @@ const Container = ({ reports }: { reports: FullReport[] }) => {
         backgroundStyle={{ backgroundColor: theme["--color-bg-default"] }}
       >
         {selectedReport && (
-          <ReportSheet report={selectedReport} setSelectedReport={setSelectedReport} sheetRef={bottomSheetModalRef} />
+          <ReportSheet
+            report={selectedReport}
+            setSelectedReportId={setSelectedReportId}
+            sheetRef={bottomSheetModalRef}
+          />
         )}
       </BottomSheetModal>
     </View>

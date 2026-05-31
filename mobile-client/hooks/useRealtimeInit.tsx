@@ -14,5 +14,23 @@ export default () => {
         );
       })
       .subscribe();
+    supabase
+      .channel("reports")
+      .on("broadcast", { event: "report_deleted" }, () => {
+        queryClient.invalidateQueries({ queryKey: ["reports"] });
+        console.log(
+          "Received report_deleted event, invalidating reports query"
+        );
+      })
+      .subscribe();
+    supabase
+      .channel("reports")
+      .on("broadcast", { event: "process_change" }, () => {
+        queryClient.invalidateQueries({ queryKey: ["reports"] });
+        console.log(
+          "Received process_change event, invalidating reports query"
+        );
+      })
+      .subscribe();
   }, []);
 };

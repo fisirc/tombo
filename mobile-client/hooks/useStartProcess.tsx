@@ -1,4 +1,5 @@
 import ReportService from "@/services/report.service";
+import { supabase } from "@/services/supabase";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert } from "react-native";
 
@@ -9,6 +10,12 @@ export default () => {
       return ReportService.startProcess(reportId);
     },
     onSuccess: () => {
+      supabase
+        .channel("reports")
+        .send({
+          type: "broadcast",
+          event: "process_change",
+        })
       queryClient.invalidateQueries({
         queryKey: ["reports"],
       });

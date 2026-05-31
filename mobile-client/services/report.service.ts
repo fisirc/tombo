@@ -117,4 +117,12 @@ export default class ReportService {
       .eq("id", reportId);
     if (error) throw error;
   }
+
+  static deleteReport = async (reportId: string): Promise<void> => {
+    const { error } = await supabase
+      .from("reports")
+      .delete()
+      .eq("id", reportId);
+    if (error) throw error;
+  }
 }
